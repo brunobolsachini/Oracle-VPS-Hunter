@@ -2,7 +2,7 @@ name: Oracle VPS Hunter
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '13,43 * * * *'
   workflow_dispatch:
 
 jobs:
