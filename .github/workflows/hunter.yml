@@ -5,9 +5,14 @@ on:
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: oracle-vps-hunter
+  cancel-in-progress: false
+
 jobs:
   try-create:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -33,4 +38,4 @@ jobs:
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python criar_vps.py
+        run: python -u criar_vps.py
