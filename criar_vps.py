@@ -30,11 +30,11 @@ SHAPE_TIERS: list[tuple[float, float]] = [
 ]
 
 MAX_RUN_SECONDS = int(os.environ.get("MAX_RUN_SECONDS", "900"))
-ROUND_PAUSE_SECONDS = int(os.environ.get("ROUND_PAUSE_SECONDS", "50"))
-TIER_PAUSE_SECONDS = int(os.environ.get("TIER_PAUSE_SECONDS", "50"))
+ROUND_PAUSE_SECONDS = int(os.environ.get("ROUND_PAUSE_SECONDS", "70"))
+TIER_PAUSE_SECONDS = int(os.environ.get("TIER_PAUSE_SECONDS", "70"))
 RATE_LIMIT_BASE_SECONDS = int(os.environ.get("RATE_LIMIT_BASE_SECONDS", "90"))
 RATE_LIMIT_MAX_SECONDS = int(os.environ.get("RATE_LIMIT_MAX_SECONDS", "300"))
-JITTER_MAX_SECONDS = int(os.environ.get("JITTER_MAX_SECONDS", "12"))
+JITTER_MAX_SECONDS = int(os.environ.get("JITTER_MAX_SECONDS", "10"))
 
 FATAL_ERROR_CODES = {
     "notauthenticated",
