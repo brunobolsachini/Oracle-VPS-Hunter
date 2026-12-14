@@ -15,14 +15,13 @@ SUBNET_ID = "ocid1.subnet.oc1.sa-saopaulo-1.aaaaaaaajt7jyqe7xi4q7u4nwoyu6657cujy
 INSTANCE_NAME = "instance-bolsachini"
 SHAPE = "VM.Standard.A1.Flex"
 
-FREE_TIER_MAX_OCPUS = 4.0
-FREE_TIER_MAX_MEMORY_GB = 24.0
-TARGET_OCPUS = float(os.environ.get("TARGET_OCPUS", "4.0"))
-TARGET_MEMORY_GB = float(os.environ.get("TARGET_MEMORY_GB", "24.0"))
+FREE_TIER_MAX_OCPUS = 2.0
+FREE_TIER_MAX_MEMORY_GB = 12.0
+TARGET_OCPUS = float(os.environ.get("TARGET_OCPUS", "2.0"))
+TARGET_MEMORY_GB = float(os.environ.get("TARGET_MEMORY_GB", "12.0"))
 
 # Escada Always Free ARM: do maior para o menor na criacao e no auto-upgrade
 SHAPE_TIERS: list[tuple[float, float]] = [
-    (4.0, 24.0),
     (2.0, 12.0),
     (1.0, 6.0),
     (1.0, 4.0),
@@ -376,7 +375,7 @@ def main() -> int:
             if cabe_no_free_tier(ativas, cpu, mem)
         ]
         if not degraus_validos:
-            msg = "⚠️ Limite Always Free (4 OCPU / 24 GB) ja utilizado por outras instancias ativas."
+            msg = "⚠️ Limite Always Free (2 OCPU / 12 GB) ja utilizado por outras instancias ativas."
             print(msg, flush=True)
             enviar_telegram(msg)
             return 0
@@ -446,7 +445,7 @@ def main() -> int:
 
     resumo = (
         f"⏳ Fim da janela ({MAX_RUN_SECONDS // 60} min): "
-        f"{rodada} rodada(s), {tentativas} tentativa(s) (4c/24g -> 1c/1g).\n"
+        f"{rodada} rodada(s), {tentativas} tentativa(s) (2c/12g -> 1c/1g).\n"
         f"Ultimo retorno: {ultimo_erro}"
     )
     print(resumo, flush=True)
