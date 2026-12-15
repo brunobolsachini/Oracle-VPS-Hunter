@@ -30,8 +30,8 @@ SHAPE_TIERS: list[tuple[float, float]] = [
 ]
 
 MAX_RUN_SECONDS = int(os.environ.get("MAX_RUN_SECONDS", "900"))
-ROUND_PAUSE_SECONDS = int(os.environ.get("ROUND_PAUSE_SECONDS", "70"))
-TIER_PAUSE_SECONDS = int(os.environ.get("TIER_PAUSE_SECONDS", "70"))
+ROUND_PAUSE_SECONDS = int(os.environ.get("ROUND_PAUSE_SECONDS", "90"))
+TIER_PAUSE_SECONDS = int(os.environ.get("TIER_PAUSE_SECONDS", "90"))
 RATE_LIMIT_BASE_SECONDS = int(os.environ.get("RATE_LIMIT_BASE_SECONDS", "90"))
 RATE_LIMIT_MAX_SECONDS = int(os.environ.get("RATE_LIMIT_MAX_SECONDS", "300"))
 JITTER_MAX_SECONDS = int(os.environ.get("JITTER_MAX_SECONDS", "10"))
@@ -166,6 +166,14 @@ def eh_rate_limit(exc: oci.exceptions.ServiceError) -> bool:
     return exc.status == 429 or (exc.code or "").lower() == "toomanyrequests"
 
 
+def aguardar_rate_limit(streak: int, inicio: float) -> tuple[int, bool]:
+    """Aplica backoff exponencial com jitter para 429. Retorna (novo_streak, pode_continuar)."""
+    streak += 1
+    espera = min(RATE_LIMIT_MAX_SECONDS, RATE_LIMIT_BASE_SECONDS * (2 ** (streak - 1)))
+    print(f"Rate limit (429). Backoff de {espera}s...", flush=True)
+    return streak, dormir_com_jitter(espera, inicio)
+
+
 def montar_launch_details(
     compartment_id: str,
     ad: str,
@@ -265,8 +273,11 @@ def executar_auto_upgrade(
             enviar_telegram(msg)
             return 0
 
+        pular_pausa_rodada = False
+        janela_encerrada = False
         for idx, (cpu, mem) in enumerate(degraus_upgrade):
             if tempo_restante(inicio) <= 0:
+                janela_encerrada = True
                 break
 
             tentativas += 1
@@ -308,11 +319,12 @@ def executar_auto_upgrade(
                     enviar_telegram(f"❌ Erro inesperado no upgrade ({cpu:.0f}c/{mem:.0f}g): {ultimo_erro}")
                     return 1
                 if eh_rate_limit(exc):
-                    rate_limit_streak += 1
-                    espera = min(RATE_LIMIT_MAX_SECONDS, RATE_LIMIT_BASE_SECONDS * (2 ** (rate_limit_streak - 1)))
-                    print(f"Rate limit (429). Backoff de {espera}s...", flush=True)
-                    if not dormir_com_jitter(espera, inicio):
+                    rate_limit_streak, pode_continuar = aguardar_rate_limit(rate_limit_streak, inicio)
+                    if not pode_continuar:
+                        janela_encerrada = True
                         break
+                    if idx == len(degraus_upgrade) - 1:
+                        pular_pausa_rodada = True
                     continue
                 rate_limit_streak = 0
             except (oci.exceptions.RequestException, OSError) as exc:
@@ -322,9 +334,12 @@ def executar_auto_upgrade(
 
             if idx < len(degraus_upgrade) - 1:
                 if not dormir_com_jitter(TIER_PAUSE_SECONDS, inicio):
+                    janela_encerrada = True
                     break
 
-        if not dormir_com_jitter(ROUND_PAUSE_SECONDS, inicio):
+        if janela_encerrada:
+            break
+        if not pular_pausa_rodada and not dormir_com_jitter(ROUND_PAUSE_SECONDS, inicio):
             break
 
     if not subiu_nesta_execucao:
@@ -380,8 +395,11 @@ def main() -> int:
             enviar_telegram(msg)
             return 0
 
+        pular_pausa_rodada = False
+        janela_encerrada = False
         for idx, (ocpus, mem_gb) in enumerate(degraus_validos):
             if tempo_restante(inicio) <= 0:
+                janela_encerrada = True
                 break
 
             tentativas += 1
@@ -424,11 +442,12 @@ def main() -> int:
                     return 1
 
                 if eh_rate_limit(exc):
-                    rate_limit_streak += 1
-                    espera = min(RATE_LIMIT_MAX_SECONDS, RATE_LIMIT_BASE_SECONDS * (2 ** (rate_limit_streak - 1)))
-                    print(f"Rate limit (429). Backoff de {espera}s...", flush=True)
-                    if not dormir_com_jitter(espera, inicio):
+                    rate_limit_streak, pode_continuar = aguardar_rate_limit(rate_limit_streak, inicio)
+                    if not pode_continuar:
+                        janela_encerrada = True
                         break
+                    if idx == len(degraus_validos) - 1:
+                        pular_pausa_rodada = True
                     continue
                 rate_limit_streak = 0
             except (oci.exceptions.RequestException, OSError) as exc:
@@ -438,9 +457,12 @@ def main() -> int:
 
             if idx < len(degraus_validos) - 1:
                 if not dormir_com_jitter(TIER_PAUSE_SECONDS, inicio):
+                    janela_encerrada = True
                     break
 
-        if not dormir_com_jitter(ROUND_PAUSE_SECONDS, inicio):
+        if janela_encerrada:
+            break
+        if not pular_pausa_rodada and not dormir_com_jitter(ROUND_PAUSE_SECONDS, inicio):
             break
 
     resumo = (
